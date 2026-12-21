@@ -142,6 +142,29 @@
     text-transform:uppercase;padding-bottom:28px;border-bottom:3px solid var(--ink);margin-bottom:40px}
   .article .content p{margin-bottom:26px;font-size:18.5px;line-height:1.85;color:#1b1b1b;
     animation:fadeUp .7s both}
+  /* ---------- like / share (no login) ---------- */
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .act-btn{display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--ink);
+    border:1.5px solid var(--ink);padding:9px 16px;font-size:14px;font-weight:800;
+    letter-spacing:.5px;cursor:pointer;font-family:inherit;border-radius:0;
+    transition:background .2s,color .2s,border-color .2s,transform .15s}
+  .act-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .act-btn:active{transform:scale(.96)}
+  .act-btn svg{width:17px;height:17px;flex:none}
+  .act-btn .cnt{font-variant-numeric:tabular-nums}
+  .act-btn.liked{background:var(--accent);border-color:var(--accent);color:#fff}
+  .act-btn.liked:hover{color:#fff;background:#d92c14}
+  .act-btn.pop svg{animation:likePop .45s cubic-bezier(.22,.8,.3,1)}
+  @keyframes likePop{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
+  .article .actions{margin:8px 0 4px;padding-top:30px;border-top:3px solid var(--ink)}
+  .article .act-btn{padding:12px 22px;font-size:15px}
+  .card .actions{margin-top:16px}
+  .card .act-btn{padding:7px 13px;font-size:13px}
+  #toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,16px);z-index:300;
+    background:#000;color:#fff;padding:13px 24px;font-size:15px;font-weight:700;
+    opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.22,.8,.3,1);
+    border-left:4px solid var(--accent);max-width:88vw;text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
   /* ---------- comments / auth ---------- */
   .comments{max-width:820px;margin:0 auto;padding:10px 32px 96px}
   .comments h3{font-size:24px;font-weight:800;margin:0 0 8px;padding-top:34px;
@@ -323,6 +346,10 @@
     <h1 id="artTitle"></h1>
     <div class="meta" id="artMeta"></div>
     <div class="content" id="artBody"></div>
+    <div class="actions" id="artActions">
+      <button class="act-btn" id="artLikeBtn" onclick="toggleLike(currentPostId,this)"></button>
+      <button class="act-btn" id="artShareBtn" onclick="shareCurrent()"></button>
+    </div>
     <div class="comments" id="commentsBox">
       <h3 data-i18n="cmt_head">评论</h3>
       <div id="cmtList"></div>
@@ -353,6 +380,7 @@
 </div>
 
 <!-- ============ GEAR / LANGUAGE ============ -->
+<div id="toast" role="status"></div>
 <button id="gear" title="Language / 语言" onclick="toggleLang(event)">⚙️</button>
 <div id="langPanel">
   <div class="lp-title" data-i18n="lang_title">语言 · Language</div>
@@ -395,7 +423,8 @@ const I18N = {
     cmt_placeholder:"写下你的想法……（最多 500 字）", cmt_send:"发表评论", cmt_delete:"删除", cmt_login_link:"登录",
     auth_login:"登录", auth_register:"注册", auth_user_ph:"用户名（2-20 字，可用中文、字母、数字）", auth_pass_ph:"密码（至少 6 位）",
     auth_to_register:"还没有账号？去注册", auth_to_login:"已有账号？去登录", auth_logout:"退出", auth_welcome:"你好，",
-    auth_google:"用 Google 登录", turnstile_required:"请先完成人机验证"
+    auth_google:"用 Google 登录", turnstile_required:"请先完成人机验证",
+    like:"点赞", share:"分享", share_copied:"链接已复制，去分享吧"
   },
   en: {
     nav_home:"Home", nav_posts:"Blog", nav_projects:"Projects", nav_games:"Games", nav_about:"About", nav_mail:"Mail", nav_write:"Write",
@@ -428,7 +457,8 @@ const I18N = {
     cmt_placeholder:"Share your thoughts… (max 500 characters)", cmt_send:"Post comment", cmt_delete:"Delete", cmt_login_link:"Log in",
     auth_login:"Log in", auth_register:"Sign up", auth_user_ph:"Username (2-20 chars)", auth_pass_ph:"Password (at least 6 chars)",
     auth_to_register:"No account yet? Sign up", auth_to_login:"Already have an account? Log in", auth_logout:"Log out", auth_welcome:"Hi, ",
-    auth_google:"Continue with Google", turnstile_required:"Please complete the human verification first"
+    auth_google:"Continue with Google", turnstile_required:"Please complete the human verification first",
+    like:"Like", share:"Share", share_copied:"Link copied — share it anywhere"
   },
   fr: {
     nav_home:"Accueil", nav_posts:"Blog", nav_projects:"Projets", nav_games:"Jeux", nav_about:"À propos", nav_mail:"Mail", nav_write:"Écrire",
@@ -461,7 +491,8 @@ const I18N = {
     cmt_placeholder:"Partagez vos idées… (500 caractères max)", cmt_send:"Publier", cmt_delete:"Supprimer", cmt_login_link:"Se connecter",
     auth_login:"Connexion", auth_register:"S’inscrire", auth_user_ph:"Nom d’utilisateur (2-20 caractères)", auth_pass_ph:"Mot de passe (6 caractères min.)",
     auth_to_register:"Pas encore de compte ? S’inscrire", auth_to_login:"Déjà un compte ? Se connecter", auth_logout:"Se déconnecter", auth_welcome:"Bonjour, ",
-    auth_google:"Continuer avec Google", turnstile_required:"Veuillez d’abord compléter la vérification humaine"
+    auth_google:"Continuer avec Google", turnstile_required:"Veuillez d’abord compléter la vérification humaine",
+    like:"J’aime", share:"Partager", share_copied:"Lien copié — partagez-le"
   }
 };
 
@@ -494,8 +525,8 @@ function currentPosts(){
 function loadPosts(){
   fetch("posts-index.json", { cache: "no-store" })
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(list => { if (Array.isArray(list) && list.length) postsData = list; renderPosts(); })
-    .catch(() => renderPosts());
+    .then(list => { if (Array.isArray(list) && list.length) postsData = list; renderPosts(); maybeOpenDeepLink(); })
+    .catch(() => { renderPosts(); maybeOpenDeepLink(); });
 }
 
 /* ================= render ================= */
@@ -510,15 +541,23 @@ function renderPosts(){
     el.className = "card rv";
     el.style.transitionDelay = (i % 3) * 0.08 + "s";
     el.innerHTML = '<div class="cover" style="background:' + p.grad + '"><span class="tag"></span></div>' +
-      '<div class="body"><div class="date"></div><h3></h3><p></p></div>';
+      '<div class="body"><div class="date"></div><h3></h3><p></p>' +
+      '<div class="actions"><button class="act-btn" data-like-btn></button>' +
+      '<button class="act-btn" data-share-btn></button></div></div>';
     el.querySelector(".tag").textContent = p.tag;
     el.querySelector(".date").textContent = p.date;
     el.querySelector("h3").textContent = p.title;
     el.querySelector("p").textContent = p.ex;
     el.onclick = () => openArticle(p.id);
+    const lb = el.querySelector("[data-like-btn]"), sb = el.querySelector("[data-share-btn]");
+    lb.setAttribute("data-like-post", p.id);
+    lb.onclick = (e) => { e.stopPropagation(); toggleLike(p.id, lb); };
+    sb.innerHTML = SHARE_SVG + "<span>" + I18N[lang].share + "</span>";
+    sb.onclick = (e) => { e.stopPropagation(); sharePost(p.id, p.title); };
     grid.appendChild(el);
   });
   observeRv();
+  updateLikeUI();
 }
 function openArticle(id){
   const p = currentPosts().find(x => x.id === id);
@@ -537,6 +576,10 @@ function openArticle(id){
   });
   showView("article");
   currentPostId = id;
+  try { history.replaceState(null, "", location.pathname + "?post=" + encodeURIComponent(id)); } catch (e) {}
+  document.title = p.title + " · ORBIT LOG";
+  updateLikeUI();
+  loadLikes();
   loadComments();
   window.scrollTo({ top: 0 });
 }
@@ -545,7 +588,12 @@ function openArticle(id){
 function showView(name){
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   document.getElementById("view-" + name).classList.add("active");
-  if (name === "home") renderPosts();
+  if (name === "home") {
+    renderPosts();
+    currentPostId = null;
+    document.title = "ORBIT LOG";
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 function goPosts(){ showView("home"); setTimeout(() => document.getElementById("posts").scrollIntoView({ behavior: "smooth" }), 80); }
@@ -563,6 +611,7 @@ function applyLang(){
   document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
   renderPosts();
   updateAuthNav();
+  updateLikeUI();
   if (currentPostId) loadComments();
 }
 function setLang(l){
@@ -788,9 +837,108 @@ async function deleteComment(id) {
   if (ok) loadComments();
 }
 
+/* ================= like & share (no login) ================= */
+const HEART_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4 1 4.4 2.5C13 6 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg>';
+const HEART_FILL = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4 1 4.4 2.5C13 6 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg>';
+const SHARE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8l6.9-4M8.3 13.2l6.9 4"/></svg>';
+let likeCounts = {};
+let likedSet = new Set();
+try { likedSet = new Set(JSON.parse(localStorage.getItem("orbit_liked") || "[]")); } catch (e) {}
+function visitorId(){
+  let v = null;
+  try { v = localStorage.getItem("orbit_visitor"); } catch (e) {}
+  if (!v || !/^[A-Za-z0-9-]{8,64}$/.test(v)) {
+    v = (crypto.randomUUID ? crypto.randomUUID() : "v" + Date.now() + Math.random().toString(36).slice(2));
+    try { localStorage.setItem("orbit_visitor", v); } catch (e) {}
+  }
+  return v;
+}
+function saveLiked(){ try { localStorage.setItem("orbit_liked", JSON.stringify([...likedSet])); } catch (e) {} }
+function likeBtnHTML(id){
+  const liked = likedSet.has(id);
+  return (liked ? HEART_FILL : HEART_SVG) + "<span>" + T("like") + '</span><span class="cnt">' + (likeCounts[id] || 0) + "</span>";
+}
+function updateLikeUI(){
+  document.querySelectorAll("[data-like-post]").forEach(b => {
+    const id = b.getAttribute("data-like-post");
+    b.classList.toggle("liked", likedSet.has(id));
+    b.innerHTML = likeBtnHTML(id);
+  });
+  const ab = document.getElementById("artLikeBtn");
+  if (ab && currentPostId) {
+    ab.classList.toggle("liked", likedSet.has(currentPostId));
+    ab.innerHTML = likeBtnHTML(currentPostId);
+  }
+  const sb = document.getElementById("artShareBtn");
+  if (sb) sb.innerHTML = SHARE_SVG + "<span>" + T("share") + "</span>";
+}
+async function loadLikes(){
+  try {
+    const { ok, data } = await api("/api/likes?visitor=" + encodeURIComponent(visitorId()));
+    if (!ok) return;
+    if (data.counts) likeCounts = data.counts;
+    if (Array.isArray(data.liked)) { likedSet = new Set(data.liked); saveLiked(); }
+    updateLikeUI();
+  } catch (e) {}
+}
+async function toggleLike(id, btn){
+  if (!id) return;
+  const was = likedSet.has(id);
+  // optimistic update, reconciled with the server count below
+  if (was) { likedSet.delete(id); likeCounts[id] = Math.max(0, (likeCounts[id] || 1) - 1); }
+  else { likedSet.add(id); likeCounts[id] = (likeCounts[id] || 0) + 1; }
+  saveLiked(); updateLikeUI();
+  if (btn && !was) { btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); }
+  try {
+    const { ok, data } = await api("/api/like", { method: "POST",
+      body: JSON.stringify({ post: id, action: was ? "unlike" : "like", visitor: visitorId() }) });
+    if (!ok) throw new Error(data.error || "like failed");
+    likeCounts[id] = data.count;
+    if (data.liked) likedSet.add(id); else likedSet.delete(id);
+    saveLiked(); updateLikeUI();
+  } catch (e) {
+    if (was) { likedSet.add(id); likeCounts[id] = (likeCounts[id] || 0) + 1; }
+    else { likedSet.delete(id); likeCounts[id] = Math.max(0, (likeCounts[id] || 1) - 1); }
+    saveLiked(); updateLikeUI();
+  }
+}
+function postShareUrl(id){ return location.origin + location.pathname + "?post=" + encodeURIComponent(id); }
+let toastTimer = null;
+function showToast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+async function sharePost(id, title){
+  const url = postShareUrl(id);
+  if (navigator.share) {
+    try { await navigator.share({ title: title + " · ORBIT LOG", text: title, url }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast(T("share_copied"));
+  } catch (e) {
+    window.prompt(T("share"), url);
+  }
+}
+function shareCurrent(){
+  if (!currentPostId) return;
+  const p = currentPosts().find(x => x.id === currentPostId);
+  sharePost(currentPostId, p ? p.title : "ORBIT LOG");
+}
+function maybeOpenDeepLink(){
+  const q = new URLSearchParams(location.search).get("post");
+  const h = (location.hash.match(/post=([^&]+)/) || [])[1];
+  const id = q || (h ? decodeURIComponent(h) : null);
+  if (id && currentPosts().some(p => p.id === id)) openArticle(id);
+}
+
 /* ================= init ================= */
 applyLang();
 loadPosts();
+loadLikes();
 refreshMe();
 loadTurnstileConfig();
 </script>
