@@ -50,6 +50,9 @@ async function migrate(db) {
     "CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL)"
   ).run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS likes (post_id TEXT NOT NULL, visitor TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (post_id, visitor))"
+  ).run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id TEXT NOT NULL, user_id INTEGER NOT NULL, username TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL)"
   ).run();
   // Upgrade databases created before Google login existed.
@@ -353,6 +356,58 @@ export async function onRequest(context) {
     if (me.is_admin !== 1 && me.id !== comment.user_id) return json({ error: "not allowed" }, 403);
     await db.prepare("DELETE FROM comments WHERE id = ?").bind(comment.id).run();
     return json({ ok: true });
+  }
+
+  // ---------- likes: no login required ----------
+  // One like per anonymous visitor per post. The visitor id is a random UUID
+  // kept in the browser (localStorage + cookie); the (post_id, visitor)
+  // primary key makes repeat likes idempotent server-side. Clearing browser
+  // storage can mint a new visitor — acceptable for a personal blog.
+  const POST_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
+  const VISITOR_RE = /^[A-Za-z0-9-]{8,64}$/;
+  function visitorId(fromClient) {
+    if (typeof fromClient === "string" && VISITOR_RE.test(fromClient)) return { id: fromClient, fresh: false };
+    const header = request.headers.get("Cookie") || "";
+    const m = header.match(/(?:^|;\s*)visitor=([^;]+)/);
+    if (m && VISITOR_RE.test(decodeURIComponent(m[1]))) return { id: decodeURIComponent(m[1]), fresh: false };
+    return { id: crypto.randomUUID(), fresh: true };
+  }
+  function visitorCookie(id) {
+    return `visitor=${encodeURIComponent(id)}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=${365 * 24 * 3600}`;
+  }
+  async function likeState(post, visitor) {
+    const c = await db.prepare("SELECT COUNT(*) AS n FROM likes WHERE post_id = ?").bind(post).first();
+    const mine = await db.prepare("SELECT post_id FROM likes WHERE post_id = ? AND visitor = ?").bind(post, visitor).first();
+    return { post, count: c ? c.n : 0, liked: !!mine };
+  }
+
+  if (path === "likes" && method === "GET") {
+    const v = visitorId(url.searchParams.get("visitor"));
+    const headers = v.fresh ? { "Set-Cookie": visitorCookie(v.id) } : {};
+    const post = url.searchParams.get("post");
+    if (post) {
+      if (!POST_ID_RE.test(post)) return json({ error: "bad post id" }, 400);
+      return json({ ...(await likeState(post, v.id)), visitor: v.id }, 200, headers);
+    }
+    const rows = await db.prepare("SELECT post_id, COUNT(*) AS n FROM likes GROUP BY post_id").all();
+    const counts = {};
+    (rows.results || []).forEach((r) => { counts[r.post_id] = r.n; });
+    const mine = await db.prepare("SELECT post_id FROM likes WHERE visitor = ?").bind(v.id).all();
+    return json({ counts, liked: (mine.results || []).map((r) => r.post_id), visitor: v.id }, 200, headers);
+  }
+
+  if (path === "like" && method === "POST") {
+    const { post, action, visitor } = await readJson(request);
+    if (typeof post !== "string" || !POST_ID_RE.test(post)) return json({ error: "bad post id" }, 400);
+    if (action !== "like" && action !== "unlike") return json({ error: "bad action" }, 400);
+    const v = visitorId(visitor);
+    if (action === "like") {
+      await db.prepare("INSERT OR IGNORE INTO likes (post_id, visitor, created_at) VALUES (?, ?, ?)").bind(post, v.id, Date.now()).run();
+    } else {
+      await db.prepare("DELETE FROM likes WHERE post_id = ? AND visitor = ?").bind(post, v.id).run();
+    }
+    const headers = v.fresh ? { "Set-Cookie": visitorCookie(v.id) } : {};
+    return json({ ok: true, ...(await likeState(post, v.id)), visitor: v.id }, 200, headers);
   }
 
   return json({ error: "not found" }, 404);
