@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ORBIT LOG · 我的博客</title>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.2/anime.min.js" defer></script>
 <script>
   // games.myvpsroot.top serves this same Pages project; its root shows the game hall.
   if (location.hostname === "games.myvpsroot.top") location.replace("/games/");
@@ -246,10 +247,51 @@
   .cmt-tip a{color:#fff; cursor:pointer; text-decoration:underline}
   .turnstile-box{margin:12px 0; min-height:0}
   .turnstile-box:empty{display:none}
+
+  /* ---------- animation upgrade (Anime.js) ---------- */
+  #progress{position:fixed;top:0;left:0;height:2px;width:0;z-index:120;
+    background:linear-gradient(90deg,var(--accent),#ffb199);box-shadow:0 0 10px rgba(252,61,33,.7)}
+  .logo i{animation:pulse 2.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 8px var(--accent)}50%{box-shadow:0 0 20px var(--accent),0 0 34px rgba(252,61,33,.45)}}
+  nav a{position:relative;padding-bottom:4px}
+  nav a::after{content:"";position:absolute;left:0;bottom:0;height:1px;width:100%;
+    background:var(--accent);transform:scaleX(0);transform-origin:right;transition:transform .45s cubic-bezier(.22,.8,.3,1)}
+  nav a:hover::after,nav a.on::after{transform:scaleX(1);transform-origin:left}
+  .orbit-ring{position:absolute;left:50%;top:46%;width:min(88vw,760px);aspect-ratio:1;
+    transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.07);border-radius:50%;
+    pointer-events:none;z-index:1}
+  .orbit-ring::before{content:"";position:absolute;inset:13%;border:1px dashed rgba(255,255,255,.05);border-radius:50%}
+  .orbit-dot{position:absolute;left:50%;top:-4px;width:8px;height:8px;margin-left:-4px;border-radius:50%;
+    background:var(--accent);box-shadow:0 0 14px var(--accent)}
+  .hero h1 .ch{display:inline-block;will-change:transform,opacity}
+  .hero h1 .sp{display:inline-block;width:.28em}
+  .cta{position:relative;overflow:hidden}
+  .cta::before{content:"";position:absolute;inset:0;
+    background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);
+    transform:translateX(-120%);transition:transform .7s ease}
+  .cta:hover::before{transform:translateX(120%)}
+  .sec-head{position:relative;display:inline-block}
+  .sec-head::after{content:"";position:absolute;left:0;bottom:-8px;height:2px;width:44px;
+    background:var(--accent);border-radius:2px;transition:width .8s cubic-bezier(.22,.8,.3,1)}
+  .sec-head.in::after{width:100%}
+  .card{transform-style:preserve-3d;will-change:transform}
+  .card .cover .big{transition:transform .6s cubic-bezier(.22,.8,.3,1)}
+  .card:hover .cover .big{transform:scale(1.14) rotate(-4deg)}
+  .card .go{display:inline-block;transition:transform .35s ease}
+  .card:hover .go{transform:translateX(5px)}
+  .avatar{animation:floaty 5s ease-in-out infinite}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  .auth-overlay.open .auth-box{animation:popIn .45s cubic-bezier(.22,.8,.3,1) both}
+  @keyframes popIn{from{opacity:0;transform:translateY(22px) scale(.96)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){
+    .orbit-ring{display:none}
+    html{scroll-behavior:auto}
+  }
 </style>
 </head>
 <body>
 
+<div id="progress"></div>
 <header>
   <div class="logo" onclick="showView('home')"><i></i>ORBIT&nbsp;LOG</div>
   <nav>
@@ -268,6 +310,7 @@
 <div class="view active" id="view-home">
   <div class="hero">
     <canvas id="stars"></canvas>
+    <div class="orbit-ring" aria-hidden="true"><span class="orbit-dot"></span></div>
     <div class="inner">
       <div class="kicker" data-i18n="kicker">个人博客 · PERSONAL BLOG</div>
       <h1 data-i18n="hero_title">在星辰之间，记录我的世界</h1>
@@ -803,6 +846,74 @@ applyLang();
 loadPosts();
 refreshMe();
 loadTurnstileConfig();
+</script>
+
+<script>
+/* ================= animation upgrade (Anime.js) ================= */
+addEventListener("DOMContentLoaded", function(){
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* scroll progress */
+  const bar = document.getElementById("progress");
+  addEventListener("scroll", () => {
+    const h = document.documentElement;
+    const max = h.scrollHeight - innerHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+  }, { passive: true });
+  if (reduced || typeof anime === "undefined") return;
+  /* orbit ring slow rotation */
+  anime({ targets: ".orbit-ring", rotate: 360, duration: 90000, easing: "linear", loop: true });
+  /* hero title: split into chars, stagger in (re-run on language change) */
+  const h1 = document.querySelector(".hero h1");
+  function splitTitle(){
+    const text = h1.textContent;
+    h1.textContent = "";
+    [...text].forEach(c => {
+      const sp = document.createElement("span");
+      sp.className = c === " " ? "sp" : "ch";
+      sp.textContent = c === " " ? "\u00a0" : c;
+      h1.appendChild(sp);
+    });
+    anime({ targets: ".hero h1 .ch", opacity: [0, 1], translateY: [26, 0], rotateX: [-70, 0],
+      duration: 900, delay: anime.stagger(34), easing: "easeOutExpo" });
+  }
+  /* applyLang rewrites h1 text; re-split right after it runs */
+  const origApply = window.applyLang;
+  if (typeof origApply === "function") window.applyLang = function(){ origApply(); splitTitle(); };
+  splitTitle();
+  /* hero parallax on mouse */
+  const inner = document.querySelector(".hero .inner");
+  document.querySelector(".hero").addEventListener("mousemove", e => {
+    const x = (e.clientX / innerWidth - .5), y = (e.clientY / innerHeight - .5);
+    anime({ targets: inner, translateX: x * 14, translateY: y * 10, duration: 700, easing: "easeOutQuad" });
+  });
+  /* magnetic CTA */
+  const cta = document.querySelector(".cta");
+  if (cta && matchMedia("(pointer:fine)").matches){
+    cta.addEventListener("mousemove", e => {
+      const r = cta.getBoundingClientRect();
+      anime({ targets: cta, translateX: (e.clientX - r.left - r.width/2) * .22,
+        translateY: (e.clientY - r.top - r.height/2) * .32, duration: 400, easing: "easeOutQuad" });
+    });
+    cta.addEventListener("mouseleave", () =>
+      anime({ targets: cta, translateX: 0, translateY: 0, duration: 650, easing: "easeOutElastic(1,.5)" }));
+  }
+  /* card tilt (delegated, covers dynamically rendered post cards) */
+  if (matchMedia("(pointer:fine)").matches){
+    document.addEventListener("mousemove", e => {
+      const card = e.target.closest && e.target.closest(".card");
+      document.querySelectorAll(".card.tilting").forEach(c => {
+        if (c !== card){ c.classList.remove("tilting");
+          anime({ targets: c, rotateX: 0, rotateY: 0, translateY: 0, duration: 500, easing: "easeOutQuad" }); }
+      });
+      if (!card) return;
+      card.classList.add("tilting");
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5;
+      anime({ targets: card, rotateY: px * 7, rotateX: -py * 7, translateY: -8,
+        duration: 450, easing: "easeOutQuad" });
+    });
+  }
+});
 </script>
 </body>
 </html>
