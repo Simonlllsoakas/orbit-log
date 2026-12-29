@@ -28,6 +28,13 @@
   :root{
     --bg:#fff; --ink:#1b1b1b; --dim:#5a5a5a; --line:#dfe1e2;
     --accent:#fc3d21; --nasa-blue:#0b3d91; --black:#000;
+    /* UI motion tokens (patterns reimplemented in vanilla CSS/JS, no new deps):
+       enter = fast start, long soft landing; exit = quick departure;
+       spring = mild overshoot settle (Motion-style); standard = symmetric. */
+    --ease-enter:cubic-bezier(.22,1,.36,1);
+    --ease-exit:cubic-bezier(.55,0,.85,.36);
+    --ease-spring:cubic-bezier(.34,1.4,.64,1);
+    --ease-standard:cubic-bezier(.4,0,.2,1);
   }
   *{margin:0;padding:0;box-sizing:border-box}
   html{scroll-behavior:smooth}
@@ -36,12 +43,19 @@
     background:var(--bg); color:var(--ink); line-height:1.6;
     -webkit-font-smoothing:antialiased; overflow-x:hidden;
   }
-  #progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:130;background:var(--accent)}
+  #progress{position:fixed;top:0;left:0;height:3px;width:100%;z-index:130;background:var(--accent);transform:scaleX(0);transform-origin:0 50%;will-change:transform}
   /* ---------- header: solid black, meatball-style mark left, bold nav ---------- */
   header{
     position:fixed; inset:0 0 auto 0; z-index:120; height:72px;
     display:flex; align-items:center; justify-content:space-between;
     padding:0 32px; background:#000;
+    transition:background .45s var(--ease-standard),box-shadow .45s var(--ease-standard);
+  }
+  body.scrolled header{background:rgba(0,0,0,.72);
+    -webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(255,255,255,.10),0 10px 30px rgba(0,0,0,.22)}
+  @media (prefers-reduced-transparency:reduce){
+    body.scrolled header{background:#000;-webkit-backdrop-filter:none;backdrop-filter:none}
   }
   .logo{display:flex;align-items:center;gap:14px;font-weight:800;letter-spacing:2.5px;
     font-size:19px;color:#fff;cursor:pointer;user-select:none;white-space:nowrap}
@@ -56,11 +70,11 @@
     cursor:pointer;position:relative;padding:6px 0;white-space:nowrap}
   nav a::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;
     background:var(--accent);transform:scaleX(0);transform-origin:right;
-    transition:transform .35s cubic-bezier(.22,.8,.3,1)}
+    transition:transform .35s var(--ease-enter)}
   nav a:hover::after{transform:scaleX(1);transform-origin:left}
   /* ---------- views ---------- */
   .view{display:none}
-  .view.active{display:block;animation:viewIn .55s cubic-bezier(.22,.8,.3,1) both}
+  .view.active{display:block;animation:viewIn .5s var(--ease-enter) both}
   @keyframes viewIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   /* ---------- hero: full-bleed image, left-aligned, bottom-anchored ---------- */
   .hero{position:relative;min-height:100vh;background:#000;color:#fff;overflow:hidden;
@@ -102,15 +116,16 @@
   .sec-head{font-size:clamp(32px,4vw,44px);font-weight:800;letter-spacing:-.5px;
     line-height:1.15;margin-bottom:44px;color:var(--ink)}
   .rv{opacity:0;transform:translateY(26px);
-    transition:opacity .8s cubic-bezier(.22,.8,.3,1),transform .8s cubic-bezier(.22,.8,.3,1)}
+    transition:opacity .75s var(--ease-enter),transform .75s var(--ease-enter)}
   .rv.in{opacity:1;transform:none}
   /* ---------- cards: NASA style, image top, square, no border box ---------- */
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:40px 32px}
-  .card{background:#fff;cursor:pointer;transform-style:preserve-3d;will-change:transform}
+  .card{background:#fff;cursor:pointer;transform-style:preserve-3d;will-change:transform;transition:box-shadow .45s var(--ease-enter)}
+  .card:hover{box-shadow:0 18px 44px rgba(11,16,32,.14)}
   a.card{display:block;text-decoration:none;color:inherit}
   .cover{aspect-ratio:16/9;position:relative;overflow:hidden;background:#0b1020}
   .cover img{width:100%;height:100%;object-fit:cover;display:block;
-    transition:transform .7s cubic-bezier(.22,.8,.3,1)}
+    transition:transform .8s var(--ease-enter)}
   .card:hover .cover img{transform:scale(1.06)}
   .cover .tag{position:absolute;left:0;bottom:0;background:var(--accent);color:#fff;
     font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;padding:6px 12px}
@@ -159,14 +174,20 @@
   .act-btn{display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--ink);
     border:1.5px solid var(--ink);padding:9px 16px;font-size:14px;font-weight:800;
     letter-spacing:.5px;cursor:pointer;font-family:inherit;border-radius:0;
-    transition:background .2s,color .2s,border-color .2s,transform .15s}
+    transition:background .25s var(--ease-standard),color .25s var(--ease-standard),border-color .25s var(--ease-standard),transform .35s var(--ease-spring)}
   .act-btn:hover{border-color:var(--accent);color:var(--accent)}
-  .act-btn:active{transform:scale(.96)}
+  .act-btn:active{transform:scale(.94)}
+  .act-btn.busy{opacity:.6;pointer-events:none;transform:scale(.97)}
+  .act-btn.copied{background:#0b3d91;border-color:#0b3d91;color:#fff}
+  .act-btn.copied svg{animation:likePop .5s var(--ease-spring)}
   .act-btn svg{width:17px;height:17px;flex:none}
-  .act-btn .cnt{font-variant-numeric:tabular-nums}
+  .act-btn .cnt{font-variant-numeric:tabular-nums;display:inline-flex;height:1em;line-height:1;overflow:hidden}
+  .act-btn .cnt .digit{width:.62em;height:1em;overflow:hidden;flex:none}
+  .act-btn .cnt .digit-strip{display:flex;flex-direction:column;transition:transform .55s var(--ease-spring)}
+  .act-btn .cnt .digit-strip span{height:1em;line-height:1;text-align:center}
   .act-btn.liked{background:var(--accent);border-color:var(--accent);color:#fff}
   .act-btn.liked:hover{color:#fff;background:#d92c14}
-  .act-btn.pop svg{animation:likePop .45s cubic-bezier(.22,.8,.3,1)}
+  .act-btn.pop svg{animation:likePop .55s var(--ease-spring)}
   @keyframes likePop{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
   .article .actions{margin:8px 0 4px;padding-top:30px;border-top:3px solid var(--ink)}
   .article .act-btn{padding:12px 22px;font-size:15px}
@@ -174,14 +195,14 @@
   .card .act-btn{padding:7px 13px;font-size:13px}
   #toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,16px);z-index:300;
     background:#000;color:#fff;padding:13px 24px;font-size:15px;font-weight:700;
-    opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.22,.8,.3,1);
+    opacity:0;pointer-events:none;transition:all .3s var(--ease-enter);
     border-left:4px solid var(--accent);max-width:88vw;text-align:center}
   #toast.show{opacity:1;transform:translate(-50%,0)}
   /* ---------- comments / auth ---------- */
   .comments{max-width:820px;margin:0 auto;padding:10px 32px 96px}
   .comments h3{font-size:24px;font-weight:800;margin:0 0 8px;padding-top:34px;
     border-top:1px solid var(--line)}
-  .cmt-item{border-bottom:1px solid var(--line);padding:18px 0}
+  .cmt-item{border-bottom:1px solid var(--line);padding:18px 0;animation:fadeUp .55s var(--ease-enter) both}
   .cmt-item .who{font-size:13px;color:var(--dim);font-weight:700;letter-spacing:1px}
   .cmt-item .who b{color:var(--ink)}
   .cmt-item p{margin:8px 0 0;font-size:16px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
@@ -199,12 +220,14 @@
   .turnstile-box{margin:12px 0;min-height:0}
   .turnstile-box:empty{display:none}
   #navAuth{cursor:pointer}
-  .auth-overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:200;display:none;
-    align-items:center;justify-content:center;padding:20px}
-  .auth-overlay.open{display:flex}
-  .auth-box{background:#fff;width:100%;max-width:380px;padding:36px 34px;color:var(--ink)}
-  .auth-overlay.open .auth-box{animation:popIn .4s cubic-bezier(.22,.8,.3,1) both}
-  @keyframes popIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  .auth-overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:200;display:flex;
+    align-items:center;justify-content:center;padding:20px;opacity:0;visibility:hidden;pointer-events:none;
+    transition:opacity .28s var(--ease-exit),visibility 0s linear .28s}
+  .auth-overlay.open{opacity:1;visibility:visible;pointer-events:auto;
+    transition:opacity .34s var(--ease-enter),visibility 0s}
+  .auth-box{background:#fff;width:100%;max-width:380px;padding:36px 34px;color:var(--ink);
+    transform:translateY(16px) scale(.985);transition:transform .45s var(--ease-spring)}
+  .auth-overlay.open .auth-box{transform:none}
   .auth-box h3{margin:0 0 22px;font-size:26px;font-weight:800}
   .auth-box input{width:100%;box-sizing:border-box;background:#fff;border:1px solid #8d9297;
     color:var(--ink);padding:13px 14px;margin-bottom:14px;font-size:16px;font-family:inherit}
@@ -212,6 +235,9 @@
   .auth-box button.main{width:100%;background:var(--accent);color:#fff;border:0;padding:14px;
     font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
   .auth-box button.main:hover{background:#d92c14}
+  .auth-box button.main.busy,.cmt-form button.busy{opacity:.6;pointer-events:none}
+  .auth-box button.main,.auth-box button.google,.cmt-form button,.cta{transition:background .25s var(--ease-standard),transform .35s var(--ease-spring)}
+  .auth-box button.main:active,.auth-box button.google:active,.cmt-form button:active,.cta:active{transform:scale(.97)}
   .auth-box button.google{width:100%;background:#fff;color:var(--ink);border:1px solid #8d9297;
     padding:14px;font-size:16px;font-weight:700;cursor:pointer;margin-top:12px;font-family:inherit}
   .auth-box .switch{margin-top:18px;text-align:center;color:var(--dim);font-size:14px}
@@ -225,11 +251,11 @@
   #gear{position:fixed;right:22px;bottom:22px;z-index:110;width:54px;height:54px;border-radius:50%;
     background:#000;border:1px solid #3d4551;color:#fff;font-size:23px;cursor:pointer;
     display:flex;align-items:center;justify-content:center;
-    transition:transform .5s cubic-bezier(.22,.8,.3,1);box-shadow:0 10px 28px rgba(0,0,0,.35)}
+    transition:transform .5s var(--ease-enter);box-shadow:0 10px 28px rgba(0,0,0,.35)}
   #gear:hover{transform:rotate(70deg)}
   #langPanel{position:fixed;right:22px;bottom:88px;z-index:110;width:220px;background:#fff;
     border:1px solid var(--line);padding:18px;opacity:0;transform:translateY(12px);
-    pointer-events:none;transition:all .3s cubic-bezier(.22,.8,.3,1);
+    pointer-events:none;transition:all .3s var(--ease-enter);
     box-shadow:0 24px 50px rgba(0,0,0,.25)}
   #langPanel.open{opacity:1;transform:none;pointer-events:auto}
   #langPanel .lp-title{font-size:11px;font-weight:800;letter-spacing:2.5px;color:var(--dim);
@@ -360,7 +386,7 @@
     <div class="content" id="artBody"></div>
     <div class="actions" id="artActions">
       <button class="act-btn" id="artLikeBtn" onclick="toggleLike(currentPostId,this)"></button>
-      <button class="act-btn" id="artShareBtn" onclick="shareCurrent()"></button>
+      <button class="act-btn" id="artShareBtn" onclick="shareCurrent(this)"></button>
     </div>
     <div class="comments" id="commentsBox">
       <h3 data-i18n="cmt_head">评论</h3>
@@ -368,7 +394,7 @@
       <div id="cmtForm" class="cmt-form" style="display:none">
         <textarea id="cmtInput" maxlength="500"></textarea>
         <div id="cmtTurnstile" class="turnstile-box"></div>
-        <button onclick="postComment()" data-i18n="cmt_send">发表评论</button>
+        <button onclick="postComment(this)" data-i18n="cmt_send">发表评论</button>
       </div>
       <div id="cmtTip" class="cmt-tip"></div>
     </div>
@@ -565,7 +591,7 @@ function renderPosts(){
     lb.setAttribute("data-like-post", p.id);
     lb.onclick = (e) => { e.stopPropagation(); toggleLike(p.id, lb); };
     sb.innerHTML = SHARE_SVG + "<span>" + I18N[lang].share + "</span>";
-    sb.onclick = (e) => { e.stopPropagation(); sharePost(p.id, p.title); };
+    sb.onclick = (e) => { e.stopPropagation(); sharePost(p.id, p.title, sb); };
     grid.appendChild(el);
   });
   observeRv();
@@ -787,7 +813,10 @@ async function submitAuth() {
     try { turnstileToken = window.turnstile.getResponse(authWidgetId) || ""; } catch (e) {}
   }
   if (turnstileSiteKey && !turnstileToken) { msg.textContent = T("turnstile_required"); return; }
+  const submitBtn = document.getElementById("authSubmit");
+  submitBtn.classList.add("busy"); submitBtn.disabled = true;
   const { ok, data } = await api("/api/auth/" + authMode, { method: "POST", body: JSON.stringify({ username, password, turnstileToken: turnstileToken || undefined }) });
+  submitBtn.classList.remove("busy"); submitBtn.disabled = false;
   if (!ok) { msg.textContent = data.error || "error"; resetTurnstile("auth"); return; }
   // Register already logs the user in on the server (single Turnstile token),
   // so no second login call is needed here.
@@ -806,9 +835,9 @@ async function loadComments() {
     list.innerHTML = '<div class="cmt-empty">' + T("cmt_empty") + "</div>";
   } else {
     list.innerHTML = "";
-    comments.forEach((c) => {
+    comments.forEach((c, ci) => {
       const el = document.createElement("div");
-      el.className = "cmt-item";
+      el.className = "cmt-item"; el.style.animationDelay = Math.min(ci, 6) * 0.06 + "s";
       const time = new Date(c.created_at).toLocaleString(lang === "zh" ? "zh-CN" : lang);
       el.innerHTML = '<div class="who"><b></b> · <span></span></div><p></p>' + (c.can_delete ? '<span class="del">' + T("cmt_delete") + "</span>" : "");
       el.querySelector("b").textContent = c.username;
@@ -829,7 +858,7 @@ async function loadComments() {
     tip.innerHTML = T("cmt_login_tip") + ' — <a onclick="openAuth(\'login\')">' + T("cmt_login_link") + "</a>";
   }
 }
-async function postComment() {
+async function postComment(btn) {
   const input = document.getElementById("cmtInput");
   const text = input.value.trim();
   if (!text) return;
@@ -838,7 +867,9 @@ async function postComment() {
     try { turnstileToken = window.turnstile.getResponse(cmtWidgetId) || ""; } catch (e) {}
   }
   if (turnstileSiteKey && !turnstileToken) { alert(T("turnstile_required")); return; }
+  if (btn) { btn.classList.add("busy"); btn.disabled = true; }
   const { ok, data } = await api("/api/comments", { method: "POST", body: JSON.stringify({ post: currentPostId, body: text, turnstileToken: turnstileToken || undefined }) });
+  if (btn) { btn.classList.remove("busy"); btn.disabled = false; }
   if (!ok) { alert(data.error || "error"); resetTurnstile("cmt"); return; }
   resetTurnstile("cmt");
   input.value = "";
@@ -866,23 +897,40 @@ function visitorId(){
   return v;
 }
 function saveLiked(){ try { localStorage.setItem("orbit_liked", JSON.stringify([...likedSet])); } catch (e) {} }
-function likeBtnHTML(id){
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>';
+/* NumberFlow pattern: each digit is a 0-9 strip that rolls to its new value */
+function cntHTML(from, to){
+  const a = String(from), b = String(to), len = Math.max(a.length, b.length);
+  const aa = a.padStart(len, "0"), bb = b.padStart(len, "0");
+  let h = "";
+  for (let i = 0; i < len; i++) {
+    h += '<span class="digit"><span class="digit-strip" data-to="' + bb[i] +
+      '" style="transform:translateY(-' + aa[i] + 'em)">' +
+      "0123456789".split("").map(d => "<span>" + d + "</span>").join("") + "</span></span>";
+  }
+  return h;
+}
+function likeBtnHTML(id, from){
   const liked = likedSet.has(id);
-  return (liked ? HEART_FILL : HEART_SVG) + "<span>" + T("like") + '</span><span class="cnt">' + (likeCounts[id] || 0) + "</span>";
+  return (liked ? HEART_FILL : HEART_SVG) + "<span>" + T("like") +
+    '</span><span class="cnt" aria-label="' + (likeCounts[id] || 0) + '">' +
+    cntHTML(from || 0, likeCounts[id] || 0) + "</span>";
+}
+function paintLikeBtn(b, id){
+  const from = b.dataset.count === undefined ? 0 : (+b.dataset.count || 0);
+  b.classList.toggle("liked", likedSet.has(id));
+  b.innerHTML = likeBtnHTML(id, from);
+  b.dataset.count = likeCounts[id] || 0;
+  requestAnimationFrame(() => b.querySelectorAll(".digit-strip").forEach(st => {
+    st.style.transform = "translateY(-" + st.dataset.to + "em)";
+  }));
 }
 function updateLikeUI(){
-  document.querySelectorAll("[data-like-post]").forEach(b => {
-    const id = b.getAttribute("data-like-post");
-    b.classList.toggle("liked", likedSet.has(id));
-    b.innerHTML = likeBtnHTML(id);
-  });
+  document.querySelectorAll("[data-like-post]").forEach(b => paintLikeBtn(b, b.getAttribute("data-like-post")));
   const ab = document.getElementById("artLikeBtn");
-  if (ab && currentPostId) {
-    ab.classList.toggle("liked", likedSet.has(currentPostId));
-    ab.innerHTML = likeBtnHTML(currentPostId);
-  }
+  if (ab && currentPostId) paintLikeBtn(ab, currentPostId);
   const sb = document.getElementById("artShareBtn");
-  if (sb) sb.innerHTML = SHARE_SVG + "<span>" + T("share") + "</span>";
+  if (sb && !sb.classList.contains("copied")) sb.innerHTML = SHARE_SVG + "<span>" + T("share") + "</span>";
 }
 async function loadLikes(){
   try {
@@ -900,6 +948,7 @@ async function toggleLike(id, btn){
   if (was) { likedSet.delete(id); likeCounts[id] = Math.max(0, (likeCounts[id] || 1) - 1); }
   else { likedSet.add(id); likeCounts[id] = (likeCounts[id] || 0) + 1; }
   saveLiked(); updateLikeUI();
+  if (btn) btn.classList.add("busy");
   if (btn && !was) { btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); }
   try {
     const { ok, data } = await api("/api/like", { method: "POST",
@@ -912,6 +961,8 @@ async function toggleLike(id, btn){
     if (was) { likedSet.add(id); likeCounts[id] = (likeCounts[id] || 0) + 1; }
     else { likedSet.delete(id); likeCounts[id] = Math.max(0, (likeCounts[id] || 1) - 1); }
     saveLiked(); updateLikeUI();
+  } finally {
+    if (btn) btn.classList.remove("busy");
   }
 }
 function postShareUrl(id){ return location.origin + location.pathname + "?post=" + encodeURIComponent(id); }
@@ -922,23 +973,31 @@ function showToast(msg){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
 }
-async function sharePost(id, title){
+function morphCopied(btn){
+  if (!btn || btn.classList.contains("copied")) return;
+  const orig = btn.innerHTML;
+  btn.classList.add("copied");
+  btn.innerHTML = CHECK_SVG + "<span>" + T("share") + "</span>";
+  setTimeout(() => { btn.classList.remove("copied"); btn.innerHTML = orig; }, 1600);
+}
+async function sharePost(id, title, btn){
   const url = postShareUrl(id);
   if (navigator.share) {
-    try { await navigator.share({ title: title + " · ORBIT LOG", text: title, url }); return; }
+    try { await navigator.share({ title: title + " · ORBIT LOG", text: title, url }); morphCopied(btn); return; }
     catch (e) { if (e && e.name === "AbortError") return; }
   }
   try {
     await navigator.clipboard.writeText(url);
+    morphCopied(btn);
     showToast(T("share_copied"));
   } catch (e) {
     window.prompt(T("share"), url);
   }
 }
-function shareCurrent(){
+function shareCurrent(btn){
   if (!currentPostId) return;
   const p = currentPosts().find(x => x.id === currentPostId);
-  sharePost(currentPostId, p ? p.title : "ORBIT LOG");
+  sharePost(currentPostId, p ? p.title : "ORBIT LOG", btn);
 }
 function maybeOpenDeepLink(){
   const q = new URLSearchParams(location.search).get("post");
@@ -956,16 +1015,25 @@ loadTurnstileConfig();
 </script>
 
 <script>
-/* ================= animation upgrade (Anime.js) ================= */
+/* ============ animation upgrade v2: spring/glass/rolling-digit patterns,
+   vanilla reimplementation inspired by Motion, Liquid Glass, NumberFlow,
+   React Bits, Magic UI, Animate UI, Bezier Easing (see CSS tokens) ============ */
 addEventListener("DOMContentLoaded", function(){
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   /* scroll progress */
   const bar = document.getElementById("progress");
-  addEventListener("scroll", () => {
+  let ticking = false;
+  function onScroll(){
     const h = document.documentElement;
     const max = h.scrollHeight - innerHeight;
-    bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+    bar.style.transform = "scaleX(" + (max > 0 ? Math.min(1, h.scrollTop / max) : 0) + ")";
+    document.body.classList.toggle("scrolled", h.scrollTop > 24);
+    ticking = false;
+  }
+  addEventListener("scroll", () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
   }, { passive: true });
+  onScroll();
   if (reduced || typeof anime === "undefined") return;
   /* orbit ring slow rotation */
   anime({ targets: ".orbit-ring", rotate: 360, duration: 90000, easing: "linear", loop: true });
@@ -980,8 +1048,8 @@ addEventListener("DOMContentLoaded", function(){
       sp.textContent = c === " " ? "\u00a0" : c;
       h1.appendChild(sp);
     });
-    anime({ targets: ".hero h1 .ch", opacity: [0, 1], translateY: [26, 0], rotateX: [-70, 0],
-      duration: 900, delay: anime.stagger(34), easing: "easeOutExpo" });
+    anime({ targets: ".hero h1 .ch", opacity: [0, 1], translateY: [18, 0], rotateX: [-42, 0],
+      duration: 850, delay: anime.stagger(27), easing: "easeOutExpo" });
   }
   /* applyLang rewrites h1 text; re-split right after it runs */
   const origApply = window.applyLang;
@@ -1016,7 +1084,7 @@ addEventListener("DOMContentLoaded", function(){
       card.classList.add("tilting");
       const r = card.getBoundingClientRect();
       const px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5;
-      anime({ targets: card, rotateY: px * 7, rotateX: -py * 7, translateY: -8,
+      anime({ targets: card, rotateY: px * 4, rotateX: -py * 4, translateY: -5,
         duration: 450, easing: "easeOutQuad" });
     });
   }
